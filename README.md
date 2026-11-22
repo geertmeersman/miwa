@@ -43,7 +43,7 @@ Make sure you use the credentials from the website https://mijnmiwa.be/login
   - [Features](#features)
   - [Table of contents](#table-of-contents)
   - [Installation](#installation)
-    - [Using HACS (recommended)](#using-hacs-recommended)
+    - [Using the Home Assistant Marketplace (recommended)](#using-the-home-assistant-marketplace-recommended)
     - [Manual](#manual)
   - [Contributions are welcome!](#contributions-are-welcome)
   - [Troubleshooting](#troubleshooting)
@@ -70,7 +70,7 @@ Make sure you use the credentials from the website https://mijnmiwa.be/login
 
 1. Copy the `custom_components/miwa` directory to `config/custom_components/miwa` in your Home Assistant setup.
 2. Restart Home Assistant.
-3. Follow steps 4 and 5 from the HACS installation.
+3. Follow steps 4 and 5 from the Marketplace installation.
 
 #### Supported Platforms
 
