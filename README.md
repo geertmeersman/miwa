@@ -53,19 +53,18 @@ Make sure you use the credentials from the website https://mijnmiwa.be/login
   - [Code origin](#code-origin)
 ## Installation
 
-### Using [HACS](https://hacs.xyz/) (Recommended)
+### Using the [Home Assistant Marketplace](https://www.home-assistant.io/integrations/marketplace/) (recommended)
 
-**Click this button to install:**
+**Click on this button:**
 
-[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg?style=flat-square)](https://my.home-assistant.io/redirect/hacs_repository/?owner=geertmeersman&repository=miwa&category=integration)
+[![Open your Home Assistant instance and open the repository inside the Home Assistant Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg?style=flat-square)](https://my.home-assistant.io/redirect/hacs_repository/?owner=geertmeersman&repository=miwa&category=integration)
 
-Or follow these steps:
+**or follow these steps:**
 
-1. Open HACS and search for `MIWA`.
-2. Install the integration.
-3. Restart Home Assistant.
-4. Go to **Settings > Devices & Services > Integrations** and add `MIWA`.
-5. Enter your MIWA username and password.
+1. Simply search for `MIWA` in the Home Assistant Marketplace and install it easily.
+2. Restart Home Assistant
+3. Go to **Settings > Devices & Services > Integrations** and add `MIWA`.
+4. Enter your MIWA username and password.
 
 ### Manual Installation
 
