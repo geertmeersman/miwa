@@ -1,5 +1,20 @@
 # Changelog
 
+## [v1.1.2](https://github.com/geertmeersman/miwa/tree/v1.1.2) (2026-12-08)
+
+[Full Changelog](https://github.com/geertmeersman/miwa/compare/v1.1.1...v1.1.2)
+
+**Merged pull requests:**
+
+- fix: replace deprecated UNDEFINED with Undefined from homeassistant.helpers.typing [\#250](https://github.com/geertmeersman/miwa/pull/250) ([geertmeersman](https://github.com/geertmeersman))
+- ci: combine PR workflows into single pr.yml [\#249](https://github.com/geertmeersman/miwa/pull/249) ([geertmeersman](https://github.com/geertmeersman))
+- chore: remove redundant DISCORD\_WEBHOOK from step-level env [\#248](https://github.com/geertmeersman/miwa/pull/248) ([geertmeersman](https://github.com/geertmeersman))
+- fix: use env var for Discord webhook conditional [\#247](https://github.com/geertmeersman/miwa/pull/247) ([geertmeersman](https://github.com/geertmeersman))
+- chore: remove Discord references from README [\#246](https://github.com/geertmeersman/miwa/pull/246) ([geertmeersman](https://github.com/geertmeersman))
+- chore: skip Discord notification if webhook secret is not set [\#245](https://github.com/geertmeersman/miwa/pull/245) ([geertmeersman](https://github.com/geertmeersman))
+- fix: add maintainer badges and full changelog link to release template [\#244](https://github.com/geertmeersman/miwa/pull/244) ([geertmeersman](https://github.com/geertmeersman))
+- fix: get version from draft release instead of semver-action [\#243](https://github.com/geertmeersman/miwa/pull/243) ([geertmeersman](https://github.com/geertmeersman))
+
 ## [v1.1.1](https://github.com/geertmeersman/miwa/tree/v1.1.1) (2026-10-23)
 
 [Full Changelog](https://github.com/geertmeersman/miwa/compare/v1.1.0...v1.1.1)
