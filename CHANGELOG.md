@@ -1,5 +1,15 @@
 # Changelog
 
+## [v1.2.0](https://github.com/geertmeersman/miwa/tree/v1.2.0) (2026-12-10)
+
+[Full Changelog](https://github.com/geertmeersman/miwa/compare/v1.1.2...v1.2.0)
+
+**Merged pull requests:**
+
+- feat: device hierarchy, container devices, store fallback and improvements [\#253](https://github.com/geertmeersman/miwa/pull/253) ([geertmeersman](https://github.com/geertmeersman))
+- feat: add store for data persistence and fallback on connection errors [\#252](https://github.com/geertmeersman/miwa/pull/252) ([geertmeersman](https://github.com/geertmeersman))
+- fix: set minimum HA version 2026.12.0 in manifest, remove VERSION file [\#251](https://github.com/geertmeersman/miwa/pull/251) ([geertmeersman](https://github.com/geertmeersman))
+
 ## [v1.1.2](https://github.com/geertmeersman/miwa/tree/v1.1.2) (2026-12-08)
 
 [Full Changelog](https://github.com/geertmeersman/miwa/compare/v1.1.1...v1.1.2)
