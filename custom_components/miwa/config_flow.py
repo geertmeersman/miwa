@@ -183,7 +183,7 @@ class MIWAOptionsFlow(MIWACommonFlow, OptionsFlow):
 class MIWAConfigFlow(MIWACommonFlow, ConfigFlow, domain=DOMAIN):
     """Handle a config flow for MIWA."""
 
-    VERSION = 2
+    VERSION = 3
 
     def __init__(self) -> None:
         """Initialize MIWA Config Flow."""

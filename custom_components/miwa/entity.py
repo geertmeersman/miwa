@@ -6,7 +6,11 @@ from datetime import datetime
 import logging
 
 from homeassistant.core import callback
-from homeassistant.helpers.device_registry import DeviceEntryType
+from homeassistant.helpers.device_registry import (
+    ChildDeviceInfo,
+    DeviceEntryType,
+    async_get as dr_async_get,
+)
 from homeassistant.helpers.entity import DeviceInfo, EntityDescription
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -36,13 +40,25 @@ class MIWAEntity(CoordinatorEntity[MIWADataUpdateCoordinator]):
         self._item = item
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, str(self.item.device_key))},
-            name=f"{NAME} {self.item.device_name}",
+            name=self.item.device_name,
             manufacturer=NAME,
             configuration_url=WEBSITE,
             entry_type=DeviceEntryType.SERVICE,
             model=self.item.device_model,
             sw_version=VERSION,
         )
+        if self.item.device_parent_key:
+            dev_reg = dr_async_get(coordinator.hass)
+            parent = dev_reg.async_get_device_by_identifier(
+                (DOMAIN, self.item.device_parent_key),
+                coordinator.config_entry.entry_id,
+            )
+            if parent:
+                self._attr_device_info = ChildDeviceInfo(
+                    identifiers={(DOMAIN, str(self.item.device_key))},
+                    name=self.item.device_name,
+                    parent_device_id=parent.id,
+                )
         """
         extra attributes!
         """
