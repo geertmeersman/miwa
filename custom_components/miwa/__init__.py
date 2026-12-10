@@ -9,6 +9,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from requests.exceptions import ConnectionError
 
@@ -80,11 +81,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
 
     dev_reg = dr.async_get(hass)
+    store = Store(hass, 1, f"{DOMAIN}/{entry.entry_id}/data")
     hass.data[DOMAIN][entry.entry_id] = coordinator = MIWADataUpdateCoordinator(
         hass,
         config_entry=entry,
         dev_reg=dev_reg,
         client=client,
+        store=store,
     )
 
     await coordinator.async_config_entry_first_refresh()
@@ -114,6 +117,7 @@ class MIWADataUpdateCoordinator(DataUpdateCoordinator):
         config_entry: ConfigEntry,
         dev_reg: dr.DeviceRegistry,
         client: MIWAClient,
+        store: Store,
     ) -> None:
         """Initialize coordinator."""
         super().__init__(
@@ -127,18 +131,40 @@ class MIWADataUpdateCoordinator(DataUpdateCoordinator):
         self._device_registry = dev_reg
         self.client = client
         self.hass = hass
+        self.store = store
+
+    async def async_config_entry_first_refresh(self) -> None:
+        """Load stored data before first refresh."""
+        stored = await self.store.async_load()
+        if stored:
+            self.data = stored
+        await super().async_config_entry_first_refresh()
 
     async def _async_update_data(self) -> dict | None:
         """Update data."""
         try:
             items = await self.hass.async_add_executor_job(self.client.fetch_data)
         except ConnectionError as exception:
+            if self.data:
+                _LOGGER.warning("ConnectionError, returning stored data: %s", exception)
+                return self.data
             raise UpdateFailed(f"ConnectionError {exception}") from exception
         except MIWAServiceException as exception:
+            if self.data:
+                _LOGGER.warning(
+                    "MIWAServiceException, returning stored data: %s", exception
+                )
+                return self.data
             raise UpdateFailed(f"MIWAServiceException {exception}") from exception
         except MIWAException as exception:
+            if self.data:
+                _LOGGER.warning("MIWAException, returning stored data: %s", exception)
+                return self.data
             raise UpdateFailed(f"MIWAException {exception}") from exception
         except Exception as exception:
+            if self.data:
+                _LOGGER.warning("Exception, returning stored data: %s", exception)
+                return self.data
             raise UpdateFailed(f"Exception {exception}") from exception
         items: list[MIWAItem] = items
 
@@ -175,7 +201,6 @@ class MIWADataUpdateCoordinator(DataUpdateCoordinator):
                     self.hass.config_entries.async_reload(self._config_entry_id)
                 )
                 return None
+            await self.store.async_save(items)
             return items
-        else:
-            _LOGGER.critical("AIAIAI")
-        return []
+        return self.data or []
