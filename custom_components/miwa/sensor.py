@@ -60,6 +60,16 @@ SENSOR_DESCRIPTIONS: list[SensorEntityDescription] = [
         device_class=SensorDeviceClass.WEIGHT,
         native_unit_of_measurement="kg",
     ),
+    MIWASensorDescription(
+        key="container_lediging",
+        icon="mdi:trash-can-outline",
+        device_class=SensorDeviceClass.WEIGHT,
+        native_unit_of_measurement="kg",
+    ),
+    MIWASensorDescription(
+        key="ophaling",
+        icon="mdi:truck-outline",
+    ),
 ]
 
 

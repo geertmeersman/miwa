@@ -68,6 +68,28 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
         hass.config_entries.async_update_entry(config_entry, version=2)
         _LOGGER.info("Migration to version 2 completed")
 
+    if config_entry.version < 3:
+        # Migration from version 2 to 3: Remove old individual account sensors
+        _LOGGER.info("Starting migration: Removing old account sensors")
+
+        entity_registry = er.async_get(hass)
+        suffixes_to_remove = ("_email", "_first_name", "_last_name", "_telephone")
+        entities_to_remove = [
+            entity_id
+            for entity_id, entry in entity_registry.entities.items()
+            if entry.platform == DOMAIN
+            and any(entry.unique_id.endswith(s) for s in suffixes_to_remove)
+        ]
+        for entity_id in entities_to_remove:
+            try:
+                entity_registry.async_remove(entity_id)
+                _LOGGER.info("Removed old account sensor: %s", entity_id)
+            except Exception as e:
+                _LOGGER.error("Failed to remove sensor %s: %s", entity_id, e)
+
+        hass.config_entries.async_update_entry(config_entry, version=3)
+        _LOGGER.info("Migration to version 3 completed")
+
     return True
 
 
@@ -137,7 +159,9 @@ class MIWADataUpdateCoordinator(DataUpdateCoordinator):
         """Load stored data before first refresh."""
         stored = await self.store.async_load()
         if stored:
-            self.data = stored
+            self.data = {key: MIWAItem.from_dict(item) for key, item in stored.items()}
+            _LOGGER.debug("Loaded %d items from store", len(self.data))
+        self._stored_keys = set(stored.keys()) if stored else set()
         await super().async_config_entry_first_refresh()
 
     async def _async_update_data(self) -> dict | None:
@@ -191,16 +215,21 @@ class MIWADataUpdateCoordinator(DataUpdateCoordinator):
                         )
                         self._device_registry.async_remove_device(device.id)
 
-            # If there are new items, we should reload the config entry so we can
-            # create new devices and entities.
-            if self.data and fetched_items - {
-                str(self.data[item].device_key) for item in self.data
-            }:
-                # _LOGGER.debug(f"[init|MIWADataUpdateCoordinator|_async_update_data|async_reload] {product.product_name}")
+            # If there are new items vs what was stored, reload so new devices and entities get created.
+            if set(items.keys()) - self._stored_keys:
+                _LOGGER.debug(
+                    "[init|MIWADataUpdateCoordinator|_async_update_data|async_reload] new items detected"
+                )
+                await self.store.async_save(
+                    {key: item.to_dict() for key, item in items.items()}
+                )
+                self._stored_keys = set(items.keys())
                 self.hass.async_create_task(
                     self.hass.config_entries.async_reload(self._config_entry_id)
                 )
                 return None
-            await self.store.async_save(items)
+            await self.store.async_save(
+                {key: item.to_dict() for key, item in items.items()}
+            )
             return items
-        return self.data or []
+        return self.data or {}

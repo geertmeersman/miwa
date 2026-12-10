@@ -207,7 +207,7 @@ class MIWAClient:
         return False
 
     def mijn_producten(self, address_path):
-        """Get aanrekeningen."""
+        """Get producten."""
         response = self.request(
             f"{self.environment.api_endpoint}/{address_path}/mijn-producten",
             f"[MIWAClient|{address_path}|mijn_producten]",
@@ -216,6 +216,17 @@ class MIWAClient:
             parse=True,
         )
         return response.get("products")
+
+    def ophaling_op_aanvraag(self, address_path):
+        """Get ophalingen op aanvraag."""
+        response = self.request(
+            f"{self.environment.api_endpoint}/{address_path}/mijn-verbruik/ophaling-op-aanvraag",
+            f"[MIWAClient|{address_path}|ophaling_op_aanvraag]",
+            None,
+            200,
+            parse=True,
+        )
+        return response.get("collectionsOnDemand", [])
 
     def fetch_data(self):
         """Fetch MIWA data."""
@@ -226,49 +237,16 @@ class MIWAClient:
         email = user_info.get("email")
         device_key = format_entity_name(f"user {email}")
         device_name = f"Account {email}"
-        device_model = "User"
-        key = format_entity_name(f"{email} email")
+        device_model = "MIWA Account"
+        key = format_entity_name(f"{email} account")
         data[key] = MIWAItem(
-            name="Email",
+            name="Account",
             key=key,
-            type="email",
+            type="info",
             device_key=device_key,
             device_name=device_name,
             device_model=device_model,
             state=email,
-            extra_attributes=user_info,
-        )
-        key = format_entity_name(f"{email} first_name")
-        data[key] = MIWAItem(
-            name="Voornaam",
-            key=key,
-            type="info",
-            device_key=device_key,
-            device_name=device_name,
-            device_model=device_model,
-            state=user_info.get("first_name"),
-            extra_attributes=user_info,
-        )
-        key = format_entity_name(f"{email} last_name")
-        data[key] = MIWAItem(
-            name="Achternaam",
-            key=key,
-            type="info",
-            device_key=device_key,
-            device_name=device_name,
-            device_model=device_model,
-            state=user_info.get("last_name"),
-            extra_attributes=user_info,
-        )
-        key = format_entity_name(f"{email} telephone")
-        data[key] = MIWAItem(
-            name="Telefoon- of gsm-nummer",
-            key=key,
-            type="telefoon",
-            device_key=device_key,
-            device_name=device_name,
-            device_model=device_model,
-            state=user_info.get("telephone"),
             extra_attributes=user_info,
         )
 
@@ -280,13 +258,11 @@ class MIWAClient:
             address_path = "mijn-adressen/" + address_id
 
             device_key = format_entity_name(f"address_id {address_id}")
-            device_name = (
-                f"Address {address.get('street_name')} {address.get('house_number')}"
-            )
+            device_name = f"{address.get('street_name')} {address.get('house_number')}, {address.get('zipcode')} {address.get('city')}"
             device_model = "Adres"
             key = format_entity_name(f"{address_id} adres")
             data[key] = MIWAItem(
-                name=f"{address.get('street_name')} {address.get('house_number')}, {address.get('zipcode')} {address.get('city')}",
+                name="Adres",
                 key=key,
                 type="address",
                 device_key=device_key,
@@ -304,7 +280,7 @@ class MIWAClient:
                     )
                     key = format_entity_name(f"{address_id} huidige balans ledigingen")
                     data[key] = MIWAItem(
-                        name="Huidige balans",
+                        name="Huidige balans ledigingen",
                         key=key,
                         type="euro",
                         device_key=device_key,
@@ -365,7 +341,7 @@ class MIWAClient:
                         f"{address_id} huidige balans ondergrondse ledigingen"
                     )
                     data[key] = MIWAItem(
-                        name="Huidige balans",
+                        name="Huidige balans ondergrondse ledigingen",
                         key=key,
                         type="euro",
                         device_key=device_key,
@@ -516,26 +492,101 @@ class MIWAClient:
                         device_name=device_name,
                         device_model=device_model,
                         state=facturatie_instellingen.get("deliveryMethod"),
-                        extra_attributes=facturatie_instellingen,
+                        extra_attributes={
+                            "deliveryMethod": facturatie_instellingen.get(
+                                "deliveryMethod"
+                            ),
+                            "email": facturatie_instellingen.get("email"),
+                            "hasMandates": facturatie_instellingen.get("hasMandates"),
+                            "invoiceAddress": facturatie_instellingen.get(
+                                "invoiceAddress"
+                            ),
+                            "invoiceSenderEmail": facturatie_instellingen.get(
+                                "invoiceSenderEmail"
+                            ),
+                            "doccleUrl": facturatie_instellingen.get("doccleUrl"),
+                        },
                     )
             _LOGGER.debug("Producten:")
             if self.scope.get("view_products"):
+                all_emptyings = (
+                    ledigingen.get("emptyings", [])
+                    if self.scope.get("view_emptyings") and ledigingen
+                    else []
+                )
                 for product in self.mijn_producten(address_path):
                     _LOGGER.debug(
                         f"  - {product.get('name')} [sinds {product.get('active_since')}]"
                     )
+                    product_id = product.get("id")
+                    product_barcode = product.get("barcode", "").lstrip("0")
+                    container_device_key = format_entity_name(
+                        f"{address_id} container {product_id}"
+                    )
+                    container_device_name = product.get("name")
+                    container_device_model = product.get("fraction", "Container")
+
                     key = format_entity_name(
                         f"{address_id} product {product.get('name')}"
                     )
                     data[key] = MIWAItem(
-                        name=f"{product.get('name')}",
+                        name="Status",
                         key=key,
                         type="product",
+                        device_key=container_device_key,
+                        device_name=container_device_name,
+                        device_model=container_device_model,
+                        device_parent_key=device_key,
+                        state=product.get("status"),
+                        extra_attributes=product,
+                    )
+
+                    if all_emptyings:
+                        container_emptyings = [
+                            e
+                            for e in all_emptyings
+                            if product_barcode.endswith(
+                                e.get("barcode", "").lstrip("0")
+                            )
+                            or e.get("barcode", "").lstrip("0") == product_barcode
+                        ]
+                        if container_emptyings:
+                            laatste = container_emptyings[0]
+                            emptied = datetime.strptime(
+                                laatste.get("emptied_on"), "%Y-%m-%dT%H:%M:%S.%fZ"
+                            )
+                            formatted_emptied = emptied.strftime("%d-%m")
+                            key = format_entity_name(
+                                f"{address_id} container lediging {product_id}"
+                            )
+                            data[key] = MIWAItem(
+                                name=f"Laatste lediging {formatted_emptied}",
+                                key=key,
+                                type="container_lediging",
+                                device_key=container_device_key,
+                                device_name=container_device_name,
+                                device_model=container_device_model,
+                                device_parent_key=device_key,
+                                state=(laatste.get("weight", 0) / 1000),
+                                extra_attributes={
+                                    "ledigingen": container_emptyings,
+                                    "container": product,
+                                },
+                            )
+
+            if self.scope.get("view_on_demand_collections"):
+                collections_on_demand = self.ophaling_op_aanvraag(address_path)
+                if collections_on_demand:
+                    key = format_entity_name(f"{address_id} ophaling op aanvraag")
+                    data[key] = MIWAItem(
+                        name="Ophaling op aanvraag",
+                        key=key,
+                        type="ophaling",
                         device_key=device_key,
                         device_name=device_name,
                         device_model=device_model,
-                        state=product.get("status"),
-                        extra_attributes=product,
+                        state=len(collections_on_demand),
+                        extra_attributes={"ophalingen": collections_on_demand},
                     )
         _LOGGER.debug(f"Data returned in client.fetch_data: {data}")
         return data
