@@ -1,4 +1,4 @@
-<img src="https://github.com/geertmeersman/miwa/raw/main/images/brand/logo.png"
+<img src="https://github.com/geertmeersman/miwa/raw/main/custom_components/miwa/brand/logo.png"
      alt="MIWA Logo"
      align="right"
      style="width: 200px; margin-right: 10px;" />
