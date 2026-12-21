@@ -1,5 +1,13 @@
 # Changelog
 
+## [v1.2.1](https://github.com/geertmeersman/miwa/tree/v1.2.1) (2026-12-21)
+
+[Full Changelog](https://github.com/geertmeersman/miwa/compare/v1.2.0...v1.2.1)
+
+**Merged pull requests:**
+
+- fix: add async\_remove\_entry to clean up store when config entry is deleted [\#255](https://github.com/geertmeersman/miwa/pull/255) ([geertmeersman](https://github.com/geertmeersman))
+
 ## [v1.2.0](https://github.com/geertmeersman/miwa/tree/v1.2.0) (2026-12-10)
 
 [Full Changelog](https://github.com/geertmeersman/miwa/compare/v1.1.2...v1.2.0)
