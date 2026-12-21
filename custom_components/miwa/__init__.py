@@ -127,6 +127,12 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return unload_ok
 
 
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Remove a config entry and clean up stored data."""
+    store = Store(hass, 1, f"{DOMAIN}/{entry.entry_id}/data")
+    await store.async_remove()
+
+
 class MIWADataUpdateCoordinator(DataUpdateCoordinator):
     """Data update coordinator for MIWA."""
 
