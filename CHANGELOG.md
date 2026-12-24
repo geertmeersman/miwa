@@ -1,5 +1,14 @@
 # Changelog
 
+## [v1.2.2](https://github.com/geertmeersman/miwa/tree/v1.2.2) (2026-12-24)
+
+[Full Changelog](https://github.com/geertmeersman/miwa/compare/v1.2.1...v1.2.2)
+
+**Merged pull requests:**
+
+- fix: handle None XSRF-TOKEN cookie to prevent TypeError on failed login [\#256](https://github.com/geertmeersman/miwa/pull/256) ([geertmeersman](https://github.com/geertmeersman))
+- chore\(deps\): bump release-drafter/release-drafter from 7 to 8 [\#254](https://github.com/geertmeersman/miwa/pull/254) ([dependabot[bot]](https://github.com/apps/dependabot))
+
 ## [v1.2.1](https://github.com/geertmeersman/miwa/tree/v1.2.1) (2026-12-21)
 
 [Full Changelog](https://github.com/geertmeersman/miwa/compare/v1.2.0...v1.2.1)
