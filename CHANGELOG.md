@@ -1,5 +1,13 @@
 # Changelog
 
+## [v1.2.3](https://github.com/geertmeersman/miwa/tree/v1.2.3) (2026-12-24)
+
+[Full Changelog](https://github.com/geertmeersman/miwa/compare/v1.2.2...v1.2.3)
+
+**Merged pull requests:**
+
+- fix: adapt parser for mijnmiwa.be site change [\#257](https://github.com/geertmeersman/miwa/pull/257) ([geertmeersman](https://github.com/geertmeersman))
+
 ## [v1.2.2](https://github.com/geertmeersman/miwa/tree/v1.2.2) (2026-12-24)
 
 [Full Changelog](https://github.com/geertmeersman/miwa/compare/v1.2.1...v1.2.2)
