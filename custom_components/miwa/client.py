@@ -77,7 +77,9 @@ class MIWAClient:
                 url, data, timeout=REQUEST_TIMEOUT, verify=self.verify
             )
         self.session.headers["x-xsrf-token"] = urllib.parse.unquote(
-            self.session.cookies.get("XSRF-TOKEN"), encoding="utf-8", errors="replace"
+            self.session.cookies.get("XSRF-TOKEN") or "",
+            encoding="utf-8",
+            errors="replace",
         )
 
         _LOGGER.debug(
