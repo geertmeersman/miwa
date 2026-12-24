@@ -101,7 +101,10 @@ class MIWAClient:
             tag = soup.find("div", {"id": "app"})
             if tag is None:
                 raise MIWAServiceException("App ID not found on the login page")
-            data_props = json.loads(tag.get("data-page")).get("props")
+            data_page = tag.get("data-page")
+            if not data_page:
+                raise MIWAServiceException("data-page attribute not found on app div")
+            data_props = json.loads(data_page).get("props")
             _LOGGER.debug(f"Data page props: {data_props}")
             return data_props
         return response
