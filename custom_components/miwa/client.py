@@ -62,19 +62,27 @@ class MIWAClient:
         log=False,
         retrying=False,
         connection_retry_left=CONNECTION_RETRY,
+        allow_redirects=True,
     ) -> dict:
         """Send a request to MIWA."""
         if data is None:
             _LOGGER.debug(f"{caller} Calling GET {url}")
             response = self.session.get(
-                url, timeout=REQUEST_TIMEOUT, verify=self.verify
+                url,
+                timeout=REQUEST_TIMEOUT,
+                verify=self.verify,
+                allow_redirects=allow_redirects,
             )
         else:
             data_copy = copy.deepcopy(data)
             mask_fields(data_copy, ["password"])
             _LOGGER.debug(f"{caller} Calling POST {url} with {data_copy}")
             response = self.session.post(
-                url, data, timeout=REQUEST_TIMEOUT, verify=self.verify
+                url,
+                data,
+                timeout=REQUEST_TIMEOUT,
+                verify=self.verify,
+                allow_redirects=allow_redirects,
             )
         self.session.headers["x-xsrf-token"] = urllib.parse.unquote(
             self.session.cookies.get("XSRF-TOKEN") or "",
@@ -88,6 +96,8 @@ class MIWAClient:
         if log:
             _LOGGER.debug(f"{caller} response:\n{response.text}")
         if expected is not None and response.status_code != expected:
+            if response.status_code in (301, 302, 303, 307, 308):
+                return False
             if response.status_code == 404:
                 self.request_error = response.json()
                 return False
@@ -98,11 +108,36 @@ class MIWAClient:
             )
         if parse:
             soup = BeautifulSoup(response.text, "html.parser")
+            # New format: inline <script> tag with JSON props
+            for script in soup.find_all("script"):
+                content = script.string or ""
+                if content.startswith('{"component"'):
+                    data_props = json.loads(content).get("props")
+                    _LOGGER.debug(
+                        f"{caller} props keys: {list(data_props.keys()) if data_props else None}"
+                    )
+                    return data_props
+            # Fallback: old data-page attribute on #app div
             tag = soup.find("div", {"id": "app"})
             if tag is None:
-                raise MIWAServiceException("App ID not found on the login page")
-            data_props = json.loads(tag.get("data-page")).get("props")
-            _LOGGER.debug(f"Data page props: {data_props}")
+                _LOGGER.debug(
+                    f"{caller} response body (no #app div):\n{response.text[:2000]}"
+                )
+                raise MIWAServiceException(
+                    f"[{caller}] App ID not found in response (url: {response.url})"
+                )
+            data_page = tag.get("data-page")
+            if data_page is None:
+                _LOGGER.debug(
+                    f"{caller} no script tag and no data-page attribute, html:\n{response.text[:2000]}"
+                )
+                raise MIWAServiceException(
+                    f"[{caller}] data-page attribute missing on #app div (url: {response.url})"
+                )
+            data_props = json.loads(data_page).get("props")
+            _LOGGER.debug(
+                f"{caller} props keys: {list(data_props.keys()) if data_props else None}"
+            )
             return data_props
         return response
 
@@ -124,15 +159,48 @@ class MIWAClient:
             f"{self.environment.api_endpoint}/login",
             "[MIWAClient|login|authenticate]",
             {"email": self.email, "password": self.password},
+            None,
+            parse=False,
+            allow_redirects=False,
+        )
+        _LOGGER.debug(
+            f"[MIWAClient|login|authenticate] status={response.status_code} location={response.headers.get('location', 'none')}"
+        )
+        if response.status_code not in (302, 303):
+            raise BadCredentialsException(
+                f"Login failed, unexpected status {response.status_code}"
+            )
+        # Fetch mijn-adressen which has data-page with auth+scope props
+        response = self.request(
+            f"{self.environment.api_endpoint}/mijn-adressen",
+            "[MIWAClient|login|get auth props]",
+            None,
             200,
             parse=True,
         )
-        if not response["auth"]["loggedIn"] and response["flash"].get("error"):
-            raise BadCredentialsException(response["flash"].get("error"))
-        self.scope = response.get("auth").get("can")
-        _LOGGER.debug(self.scope)
-        _LOGGER.debug(response.get("auth"))
-        return response.get("auth").get("user")
+        auth_props = response
+        _LOGGER.debug(
+            f"[MIWAClient|login] auth_props keys: {list(auth_props.keys()) if auth_props else None}"
+        )
+        if not auth_props or not auth_props.get("auth", {}).get("loggedIn"):
+            raise BadCredentialsException("Login failed: not logged in after redirect")
+        # scope (can) is null on /mijn-adressen, fetch it from a sub-page
+        self.scope = auth_props.get("auth").get("can") or {}
+        if not self.scope:
+            addresses = auth_props.get("addresses", [])
+            if addresses:
+                addr_id = addresses[0].get("id")
+                scope_response = self.request(
+                    f"{self.environment.api_endpoint}/mijn-adressen/{addr_id}/mijn-verbruik/ledigingen?fromDate=01%2F01%2F2010",
+                    "[MIWAClient|login|get scope]",
+                    None,
+                    200,
+                    parse=True,
+                )
+                if scope_response:
+                    self.scope = scope_response.get("auth", {}).get("can") or {}
+        _LOGGER.debug(f"[MIWAClient|login] scope: {self.scope}")
+        return auth_props.get("auth").get("user")
 
     def mijn_adressen(self):
         """Get adressen."""
@@ -154,8 +222,11 @@ class MIWAClient:
             200,
             parse=True,
         )
-        if "emptyings" not in response:
+        if not response or "emptyings" not in response:
             return False
+        # linkedAddress is now a top-level prop, merge it in for backwards compat
+        if "linkedAddress" not in response.get("emptyings", {}):
+            response["linkedAddress"] = response.get("linkedAddress")
         return response
 
     def ondergrondse_ledigingen(self, address_path):
@@ -167,7 +238,7 @@ class MIWAClient:
             200,
             parse=True,
         )
-        if "dumpings" not in response:
+        if not response or "dumpings" not in response:
             return False
         return response
 
@@ -203,10 +274,11 @@ class MIWAClient:
             None,
             200,
             parse=True,
+            allow_redirects=False,
         )
-        if "payments" in response:
-            return response.get("payments")
-        return False
+        if not response or "payments" not in response:
+            return False
+        return response.get("payments")
 
     def mijn_producten(self, address_path):
         """Get producten."""
@@ -234,7 +306,7 @@ class MIWAClient:
         """Fetch MIWA data."""
         data = {}
         user_info = self.login()
-        if not user_info or "email" not in user_info or not self.scope:
+        if not user_info or "email" not in user_info:
             return False
         email = user_info.get("email")
         device_key = format_entity_name(f"user {email}")
