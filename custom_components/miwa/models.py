@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TypedDict
+from typing import Any, TypedDict
 
 
-class MIWAConfigEntryData(TypedDict):
+class MIWAConfigEntryData(TypedDict, total=False):
     """Config entry for the MIWA integration."""
 
-    username: str | None
+    email: str | None
     password: str | None
 
 
@@ -27,14 +27,14 @@ class MIWAItem:
     name: str = ""
     key: str = ""
     type: str = ""
-    state: str = ""
+    state: Any = ""
     device_key: str = ""
     device_name: str = ""
     device_model: str = ""
     device_parent_key: str = ""
     data: dict = field(default_factory=dict)
     extra_attributes: dict = field(default_factory=dict)
-    native_unit_of_measurement: str = None
+    native_unit_of_measurement: str | None = None
 
     def to_dict(self) -> dict:
         """Serialize to dict for storage."""

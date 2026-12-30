@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 import logging
 
 from homeassistant.core import callback
@@ -59,31 +58,29 @@ class MIWAEntity(CoordinatorEntity[MIWADataUpdateCoordinator]):
                     name=self.item.device_name,
                     parent_device_id=parent.id,
                 )
-        """
-        extra attributes!
-        """
+
         self._attr_unique_id = f"{DOMAIN}_{self.item.key}"
         self._key = self.item.key
         self.client = coordinator.client
-        self.last_synced = datetime.now()
         self._attr_name = sensor_name(self.item.name)
-        self._item = item
-        _LOGGER.debug(f"[MIWAEntity|init] {self._key}")
+        _LOGGER.debug("[MIWAEntity|init] %s", self._key)
+
+    @property
+    def last_synced(self) -> str | None:
+        """Return the last successful sync timestamp from the coordinator."""
+        return self.coordinator.last_synced
 
     @callback
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from the coordinator."""
-        if len(self.coordinator.data):
-            for item in self.coordinator.data:
-                item = self.coordinator.data[item]
-                if self._key == item.key:
-                    self.last_synced = datetime.now()
-                    self._item = item
-                    self.async_write_ha_state()
-                    return
+        if self.coordinator.data and self._key in self.coordinator.data:
+            self._item = self.coordinator.data[self._key]
+            self.async_write_ha_state()
+            return
+
         _LOGGER.debug(
-            f"[MIWAEntity|_handle_coordinator_update] {self._attr_unique_id}: async_write_ha_state ignored since API fetch failed or not found",
-            True,
+            "[MIWAEntity|_handle_coordinator_update] %s: async_write_ha_state ignored since API fetch failed or not found",
+            self._attr_unique_id,
         )
 
     @property
@@ -97,5 +94,5 @@ class MIWAEntity(CoordinatorEntity[MIWADataUpdateCoordinator]):
         return self._item is not None
 
     async def async_update(self) -> None:
-        """Update the entity.  Only used by the generic entity update service."""
+        """Update the entity. Only used by the generic entity update service."""
         return

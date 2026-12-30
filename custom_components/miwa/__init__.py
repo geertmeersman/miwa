@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 import logging
 import re
 
@@ -25,53 +26,29 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
     """Migrate old config entries."""
     _LOGGER.info("Migrating MIWA integration from version %s", config_entry.version)
 
-    # If version is None or 1, treat as version 1
     if config_entry.version is None or config_entry.version < 2:
-        # Migration from version 1 to 2: Remove old individual aanrekening sensors
         _LOGGER.info("Starting migration: Removing old individual aanrekening sensors")
-
         entity_registry = er.async_get(hass)
-
-        # Pattern to match old aanrekening sensors: sensor.miwa_*_aanrekening_*
-        # But exclude the new ones: sensor.miwa_*_aanrekeningen and sensor.miwa_*_laatste_aanrekening
         old_sensor_pattern = re.compile(r"^sensor\.miwa_.*_aanrekening_\d{8}t\d{12}z$")
-
-        entities_to_remove = []
-
-        # Find all MIWA entities
-        for entity_id, entry in entity_registry.entities.items():
-            if entry.platform == DOMAIN and entity_id.startswith("sensor.miwa_"):
-                _LOGGER.debug(f"Found: {entity_id}")
-                # Check if this is an old individual aanrekening sensor
-                if old_sensor_pattern.match(entity_id):
-                    entities_to_remove.append(entity_id)
-                    _LOGGER.info(f"Found old aanrekening sensor to remove: {entity_id}")
-
-        # Remove the old entities
+        entities_to_remove = [
+            entity_id
+            for entity_id, entry in entity_registry.entities.items()
+            if entry.platform == DOMAIN
+            and entity_id.startswith("sensor.miwa_")
+            and old_sensor_pattern.match(entity_id)
+        ]
         for entity_id in entities_to_remove:
             try:
                 entity_registry.async_remove(entity_id)
-                _LOGGER.info(f"Successfully removed old sensor: {entity_id}")
+                _LOGGER.info("Successfully removed old sensor: %s", entity_id)
             except Exception as e:
-                _LOGGER.error(f"Failed to remove sensor {entity_id}: {e}")
+                _LOGGER.error("Failed to remove sensor %s: %s", entity_id, e)
 
-        if entities_to_remove:
-            _LOGGER.info(
-                f"Migration completed: Removed {len(entities_to_remove)} old aanrekening sensors"
-            )
-        else:
-            _LOGGER.info(
-                "Migration completed: No old aanrekening sensors found to remove"
-            )
-
-        # Update version to 2
         hass.config_entries.async_update_entry(config_entry, version=2)
         _LOGGER.info("Migration to version 2 completed")
 
     if config_entry.version < 3:
-        # Migration from version 2 to 3: Remove old individual account sensors
         _LOGGER.info("Starting migration: Removing old account sensors")
-
         entity_registry = er.async_get(hass)
         suffixes_to_remove = ("_email", "_first_name", "_last_name", "_telephone")
         entities_to_remove = [
@@ -104,16 +81,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     dev_reg = dr.async_get(hass)
     store = Store(hass, 1, f"{DOMAIN}/{entry.entry_id}/data")
-    hass.data[DOMAIN][entry.entry_id] = coordinator = MIWADataUpdateCoordinator(
+    coordinator = MIWADataUpdateCoordinator(
         hass,
         config_entry=entry,
         dev_reg=dev_reg,
         client=client,
         store=store,
     )
+    hass.data[DOMAIN][entry.entry_id] = coordinator
 
     await coordinator.async_config_entry_first_refresh()
-
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     return True
@@ -122,7 +99,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
     if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        hass.data[DOMAIN].pop(entry.entry_id)
+        hass.data[DOMAIN].pop(entry.entry_id, None)
 
     return unload_ok
 
@@ -133,10 +110,9 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await store.async_remove()
 
 
-class MIWADataUpdateCoordinator(DataUpdateCoordinator):
+class MIWADataUpdateCoordinator(DataUpdateCoordinator[dict[str, MIWAItem]]):
     """Data update coordinator for MIWA."""
 
-    data: list[MIWAItem]
     config_entry: ConfigEntry
 
     def __init__(
@@ -160,20 +136,35 @@ class MIWADataUpdateCoordinator(DataUpdateCoordinator):
         self.client = client
         self.hass = hass
         self.store = store
+        self.data: dict[str, MIWAItem] = {}
+        self.last_synced: str | None = None
+        self._stored_keys: set[str] = set()
 
     async def async_config_entry_first_refresh(self) -> None:
         """Load stored data before first refresh."""
         stored = await self.store.async_load()
         if stored:
-            self.data = {key: MIWAItem.from_dict(item) for key, item in stored.items()}
-            _LOGGER.debug("Loaded %d items from store", len(self.data))
-        self._stored_keys = set(stored.keys()) if stored else set()
+            if "items" in stored:
+                items_dict = stored["items"]
+                self.last_synced = stored.get("last_synced")
+            else:
+                items_dict = stored
+                self.last_synced = None
+            self.data = {
+                key: MIWAItem.from_dict(item) for key, item in items_dict.items()
+            }
+            self._stored_keys = set(self.data.keys())
+            _LOGGER.debug(
+                "Loaded %d items from store (last_synced=%s)",
+                len(self.data),
+                self.last_synced,
+            )
         await super().async_config_entry_first_refresh()
 
-    async def _async_update_data(self) -> dict | None:
+    async def _async_update_data(self) -> dict[str, MIWAItem]:
         """Update data."""
         try:
-            items = await self.hass.async_add_executor_job(self.client.fetch_data)
+            fetched = await self.hass.async_add_executor_job(self.client.fetch_data)
         except ConnectionError as exception:
             if self.data:
                 _LOGGER.warning("ConnectionError, returning stored data: %s", exception)
@@ -196,46 +187,53 @@ class MIWADataUpdateCoordinator(DataUpdateCoordinator):
                 _LOGGER.warning("Exception, returning stored data: %s", exception)
                 return self.data
             raise UpdateFailed(f"Exception {exception}") from exception
-        items: list[MIWAItem] = items
+
+        if not isinstance(fetched, dict) or not fetched:
+            return self.data or {}
+
+        items: dict[str, MIWAItem] = fetched
 
         current_items = {
-            list(device.identifiers)[0][1]
+            next(iter(device.identifiers))[1]
             for device in dr.async_entries_for_config_entry(
                 self._device_registry, self._config_entry_id
             )
+            if device.identifiers
         }
 
-        if items and len(items) > 0:
-            fetched_items = {str(items[item].device_key) for item in items}
-            _LOGGER.debug(
-                f"[init|MIWADataUpdateCoordinator|_async_update_data|fetched_items] {fetched_items}"
-            )
-            if stale_items := current_items - fetched_items:
-                for device_key in stale_items:
-                    if device := self._device_registry.async_get_device(
-                        {(DOMAIN, device_key)}
-                    ):
-                        _LOGGER.debug(
-                            f"[init|MIWADataUpdateCoordinator|_async_update_data|async_remove_device] {device_key}",
-                            True,
-                        )
-                        self._device_registry.async_remove_device(device.id)
+        fetched_items = {
+            str(item.device_key) for item in items.values() if item.device_key
+        }
+        _LOGGER.debug(
+            "[init|MIWADataUpdateCoordinator|_async_update_data|fetched_items] %s",
+            fetched_items,
+        )
+        if stale_items := current_items - fetched_items:
+            for device_key in stale_items:
+                if device := self._device_registry.async_get_device(
+                    {(DOMAIN, device_key)}
+                ):
+                    _LOGGER.debug(
+                        "[init|MIWADataUpdateCoordinator|_async_update_data|async_remove_device] %s",
+                        device_key,
+                    )
+                    self._device_registry.async_remove_device(device.id)
 
-            # If there are new items vs what was stored, reload so new devices and entities get created.
-            if set(items.keys()) - self._stored_keys:
-                _LOGGER.debug(
-                    "[init|MIWADataUpdateCoordinator|_async_update_data|async_reload] new items detected"
-                )
-                await self.store.async_save(
-                    {key: item.to_dict() for key, item in items.items()}
-                )
-                self._stored_keys = set(items.keys())
-                self.hass.async_create_task(
-                    self.hass.config_entries.async_reload(self._config_entry_id)
-                )
-                return None
-            await self.store.async_save(
-                {key: item.to_dict() for key, item in items.items()}
+        self.last_synced = datetime.now().isoformat()
+        payload = {
+            "last_synced": self.last_synced,
+            "items": {key: item.to_dict() for key, item in items.items()},
+        }
+        if set(items.keys()) - self._stored_keys:
+            _LOGGER.debug(
+                "[init|MIWADataUpdateCoordinator|_async_update_data|async_reload] new items detected"
+            )
+            await self.store.async_save(payload)
+            self._stored_keys = set(items.keys())
+            self.hass.async_create_task(
+                self.hass.config_entries.async_reload(self._config_entry_id)
             )
             return items
-        return self.data or {}
+
+        await self.store.async_save(payload)
+        return items

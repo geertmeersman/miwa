@@ -15,7 +15,6 @@ from homeassistant.components.sensor import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CURRENCY_EURO
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
@@ -34,7 +33,7 @@ class MIWASensorDescription(SensorEntityDescription):
     value_fn: Callable[[Any], StateType] | None = None
 
 
-SENSOR_DESCRIPTIONS: list[SensorEntityDescription] = [
+SENSOR_DESCRIPTIONS: list[MIWASensorDescription] = [
     MIWASensorDescription(key="address", icon="mdi:map-marker"),
     MIWASensorDescription(key="user", icon="mdi:face-man"),
     MIWASensorDescription(key="email", icon="mdi:email"),
@@ -72,6 +71,10 @@ SENSOR_DESCRIPTIONS: list[SensorEntityDescription] = [
     ),
 ]
 
+SUPPORTED_KEYS: dict[str, MIWASensorDescription] = {
+    description.key: description for description in SENSOR_DESCRIPTIONS
+}
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -83,29 +86,24 @@ async def async_setup_entry(
     coordinator: MIWADataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     entities: list[MIWASensor] = []
 
-    SUPPORTED_KEYS = {
-        description.key: description for description in SENSOR_DESCRIPTIONS
-    }
-
-    # _LOGGER.debug(f"[sensor|async_setup_entry|async_add_entities|SUPPORTED_KEYS] {SUPPORTED_KEYS}")
-
-    if coordinator.data is not None:
-        for item in coordinator.data:
-            item = coordinator.data[item]
+    if coordinator.data:
+        for item in coordinator.data.values():
             if description := SUPPORTED_KEYS.get(item.type):
-                if item.native_unit_of_measurement is not None:
-                    native_unit_of_measurement = item.native_unit_of_measurement
-                else:
-                    native_unit_of_measurement = description.native_unit_of_measurement
+                native_unit = (
+                    item.native_unit_of_measurement
+                    if item.native_unit_of_measurement is not None
+                    else description.native_unit_of_measurement
+                )
                 sensor_description = MIWASensorDescription(
                     key=str(item.key),
                     name=item.name,
                     value_fn=description.value_fn,
-                    native_unit_of_measurement=native_unit_of_measurement,
+                    native_unit_of_measurement=native_unit,
                     icon=description.icon,
+                    device_class=description.device_class,
                 )
 
-                _LOGGER.debug(f"[sensor|async_setup_entry|adding] {item.name}")
+                _LOGGER.debug("[sensor|async_setup_entry|adding] %s", item.name)
                 entities.append(
                     MIWASensor(
                         coordinator=coordinator,
@@ -115,8 +113,9 @@ async def async_setup_entry(
                 )
             else:
                 _LOGGER.debug(
-                    f"[sensor|async_setup_entry|no support type found] {item.name}, type: {item.type}, keys: {SUPPORTED_KEYS.get(item.type)}",
-                    True,
+                    "[sensor|async_setup_entry|no support type found] %s, type: %s",
+                    item.name,
+                    item.type,
                 )
 
         async_add_entities(entities)
@@ -130,7 +129,7 @@ class MIWASensor(MIWAEntity, SensorEntity):
     def __init__(
         self,
         coordinator: MIWADataUpdateCoordinator,
-        description: EntityDescription,
+        description: MIWASensorDescription,
         item: MIWAItem,
     ) -> None:
         """Set entity ID."""
@@ -138,24 +137,22 @@ class MIWASensor(MIWAEntity, SensorEntity):
         self.entity_id = f"sensor.{DOMAIN}_{self.item.key}"
 
     @property
-    def native_value(self) -> str:
+    def native_value(self) -> StateType:
         """Return the status of the sensor."""
         state = self.item.state
-
         if self.entity_description.value_fn:
             return self.entity_description.value_fn(state)
-
         return state
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, Any]:
         """Return attributes for sensor."""
         if not self.coordinator.data:
             return {}
-        attributes = {
+        attributes: dict[str, Any] = {
             "last_synced": self.last_synced,
         }
-        if len(self.item.extra_attributes) > 0:
-            for attr in self.item.extra_attributes:
-                attributes[attr] = self.item.extra_attributes[attr]
+        if self.item.extra_attributes:
+            for attr, value in self.item.extra_attributes.items():
+                attributes[attr] = value
         return attributes
