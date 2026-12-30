@@ -1,5 +1,13 @@
 # Changelog
 
+## [v1.2.4](https://github.com/geertmeersman/miwa/tree/v1.2.4) (2026-12-30)
+
+[Full Changelog](https://github.com/geertmeersman/miwa/compare/v1.2.3...v1.2.4)
+
+**Merged pull requests:**
+
+- fix: cache addresses, align auth/models, and persist sync timestamps [\#258](https://github.com/geertmeersman/miwa/pull/258) ([geertmeersman](https://github.com/geertmeersman))
+
 ## [v1.2.3](https://github.com/geertmeersman/miwa/tree/v1.2.3) (2026-12-24)
 
 [Full Changelog](https://github.com/geertmeersman/miwa/compare/v1.2.2...v1.2.3)
